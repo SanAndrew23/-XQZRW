@@ -2,6 +2,10 @@ import math
 from flask import Blueprint, render_template, request, jsonify
 from .modules import gymnastics, wushu
 
+import os
+from werkzeug.utils import secure_filename
+from .modules import video_analyzer
+
 main = Blueprint("main", __name__)
 
 @main.route("/")
@@ -52,3 +56,24 @@ def calc():
         return jsonify({"error": "unknown sport"}), 400
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
+
+
+@main.route("/api/calc_video", methods=["POST"])
+def calc_video():
+    if 'video' not in request.files:
+        return jsonify({"error": "Файл не загружен"}), 400
+
+    file = request.files['video']
+    if file.filename == '':
+        return jsonify({"error": "Имя файла пустое"}), 400
+
+    filename = secure_filename(file.filename)
+    filepath = os.path.join("instance", filename)
+    file.save(filepath)
+
+    try:
+        metrics = video_analyzer.extract_metrics(filepath)
+        os.remove(filepath)
+        return jsonify({"metrics": metrics}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
