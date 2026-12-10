@@ -1,24 +1,26 @@
 import math
-from flask import Blueprint, render_template, request, jsonify
-from .modules import gymnastics, wushu
-
 import os
+from flask import Blueprint, render_template, request, jsonify
 from werkzeug.utils import secure_filename
-from .modules import video_analyzer
+from .modules import gymnastics, wushu, video_analyzer
 
 main = Blueprint("main", __name__)
+
 
 @main.route("/")
 def index():
     return render_template("index.html")
 
+
 @main.route("/gymnastics")
 def gym_page():
     return render_template("gymnastics.html")
 
+
 @main.route("/wushu")
 def wushu_page():
     return render_template("wushu.html")
+
 
 @main.route("/api/calc", methods=["POST"])
 def calc():
@@ -26,9 +28,14 @@ def calc():
     sport = data.get("sport")
     try:
         if sport == "gym":
-            v0 = float(data["v0"]); alpha = float(data["alpha"])
-            h_throw = float(data["h_throw"]); h_catch = float(data["h_catch"])
-            m = float(data["m"]); I = float(data["I"]); omega = float(data["omega"]); dt = float(data["dt"])
+            v0 = float(data["v0"]);
+            alpha = float(data["alpha"])
+            h_throw = float(data["h_throw"]);
+            h_catch = float(data["h_catch"])
+            m = float(data["m"]);
+            I = float(data["I"]);
+            omega = float(data["omega"]);
+            dt = float(data["dt"])
             ball = gymnastics.ballistics(v0, alpha, h_throw, h_catch)
             rot = gymnastics.rotation_energy(I, omega)
             cat = gymnastics.catch_force(m, ball["v_land"], dt)
@@ -40,8 +47,13 @@ def calc():
                 rec.append("Увеличить время амортизации кисти: dt ≥ 0,12 с.")
             return jsonify({"metrics": metrics, "recommendations": rec}), 200
         elif sport == "wushu":
-            v_y = float(data["v_y"]); omega = float(data["omega"]); t_f = float(data["t_flight"])
-            m = float(data["m"]); r1 = float(data["r1"]); r2 = float(data["r2"]); dt = float(data["dt"])
+            v_y = float(data["v_y"]);
+            omega = float(data["omega"]);
+            t_f = float(data["t_flight"])
+            m = float(data["m"]);
+            r1 = float(data["r1"]);
+            r2 = float(data["r2"]);
+            dt = float(data["dt"])
             h = wushu.jump_height(v_y)
             angle = wushu.rotation_angle(omega, t_f)
             load = wushu.landing_load(m, v_y, dt)
@@ -67,13 +79,16 @@ def calc_video():
     if file.filename == '':
         return jsonify({"error": "Имя файла пустое"}), 400
 
+    sport_type = request.form.get('sport_type', 'gym')
     filename = secure_filename(file.filename)
     filepath = os.path.join("instance", filename)
     file.save(filepath)
 
     try:
-        metrics = video_analyzer.extract_metrics(filepath)
+        metrics_data = video_analyzer.extract_metrics(filepath, sport_type)
         os.remove(filepath)
-        return jsonify({"metrics": metrics}), 200
+
+        recommendations = metrics_data.pop("recommendations", [])
+        return jsonify({"metrics": metrics_data, "recommendations": recommendations}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
